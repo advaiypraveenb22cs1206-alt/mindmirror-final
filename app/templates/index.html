@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>MindMirror — Live</title>
+  <style>
+    body { background:#111; color:#eee; font-family:Arial, Helvetica, sans-serif; text-align:center; padding:20px; }
+    .panel { display:inline-block; background:#222; padding:12px; border-radius:8px; }
+    img { max-width:640px; border-radius:6px; border:2px solid #333; display:block; margin: 0 auto; }
+    .controls { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+    .controls button, .controls input { padding:8px 12px; font-size:14px; border-radius:6px; border: none; }
+    button.primary { background:#28a745; color:white; }
+    button.warn { background:#dc3545; color:white; }
+    .status { margin-top:12px; font-size:18px; }
+    .spike { color:orange; font-weight:bold; }
+    .spike.true { color:#ff4d4d; }
+  </style>
+</head>
+<body>
+  <h1>MindMirror — Live Preview</h1>
+
+  <div class="panel">
+    <img id="video" src="/video_feed" alt="Live" />
+    <div class="status" style="margin-top:8px;">
+      <span id="hr">Heart Rate: --</span> &nbsp; | &nbsp;
+      <span id="emo">Emotion: --</span> &nbsp; | &nbsp;
+      Baseline: <span id="baseline">--</span> &nbsp; | &nbsp;
+      <span id="spike" class="spike">No Spike</span>
+    </div>
+
+    <div class="controls" style="margin-top:12px;">
+      <button id="startBtn" class="primary">Start</button>
+      <button id="stopBtn" class="warn">Stop</button>
+
+      <button id="captureBaselineBtn">Capture Baseline (10s)</button>
+      <input id="manualBaseline" type="number" placeholder="Enter baseline BPM" style="width:140px" min="30" max="200"/>
+      <button id="setBaselineBtn">Set Baseline</button>
+      <button id="resetBaselineBtn">Reset Baseline</button>
+    </div>
+  </div>
+
+  <script>
+    async function updateStatus(){
+      try{
+        const res = await fetch('/status');
+        const body = await res.json();
+        document.getElementById('hr').innerText = 'Heart Rate: ' + (body.hr === null ? '--' : body.hr);
+        document.getElementById('emo').innerText = 'Emotion: ' + (body.emotion || '--');
+        document.getElementById('baseline').innerText = (body.baseline === null ? '--' : body.baseline);
+        const spikeEl = document.getElementById('spike');
+        if(body.spike){
+          spikeEl.innerText = 'SPIKE! Δ ' + (body.delta === null ? '--' : body.delta + ' bpm');
+          spikeEl.classList.add('true');
+        } else {
+          spikeEl.innerText = 'No Spike';
+          spikeEl.classList.remove('true');
+        }
+
+        // toggle start/stop buttons based on processing state
+        document.getElementById('startBtn').disabled = body.processing;
+        document.getElementById('stopBtn').disabled = !body.processing;
+        document.getElementById('captureBaselineBtn').disabled = body.capturing_baseline;
+      }catch(e){
+        console.error(e);
+      } finally {
+        setTimeout(updateStatus, 1000);
+      }
+    }
+
+    document.getElementById('startBtn').onclick = async () => {
+      await fetch('/start', {method: 'POST'});
+    };
+    document.getElementById('stopBtn').onclick = async () => {
+      await fetch('/stop', {method: 'POST'});
+    };
+
+    document.getElementById('captureBaselineBtn').onclick = async () => {
+      const res = await fetch('/capture_baseline', {method: 'POST'});
+      const js = await res.json();
+      alert(js.message || JSON.stringify(js));
+    };
+
+    document.getElementById('setBaselineBtn').onclick = async () => {
+      const val = parseFloat(document.getElementById('manualBaseline').value);
+      if(isNaN(val) || val < 30 || val > 200){ alert('Enter plausible BPM (30-200)'); return; }
+      const res = await fetch('/set_baseline', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({baseline: val})
+      });
+      const js = await res.json();
+      if(!js.ok) alert('Error: ' + (js.message || js.error));
+    };
+
+    document.getElementById('resetBaselineBtn').onclick = async () => {
+      await fetch('/reset_baseline', {method: 'POST'});
+    };
+
+    // start the polling loop
+    updateStatus();
+  </script>
+</body>
+</html>
