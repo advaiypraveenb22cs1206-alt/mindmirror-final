@@ -2,8 +2,8 @@ Flask>=2.0
 opencv-python>=4.6
 numpy>=1.22
 scipy>=1.8
-fer>=22.0          # optional (emotion detector); it's guarded in your code
-mtcnn>=0.1.0       # used by FER for face detection if FER uses MTCNN
-tensorflow-cpu>=2.10  # or `tensorflow` if you have GPU drivers and want GPU support
-# Optional / deployment
+mediapipe>=0.9.0
+deepface>=0.0.79
+tensorflow-cpu>=2.10
+tf-keras>=2.15
 gunicorn>=20.1.0

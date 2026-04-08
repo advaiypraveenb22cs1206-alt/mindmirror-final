@@ -1,103 +1,148 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>MindMirror — Live</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MindMirror | SQI Gating Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css" />
   <style>
-    body { background:#111; color:#eee; font-family:Arial, Helvetica, sans-serif; text-align:center; padding:20px; }
-    .panel { display:inline-block; background:#222; padding:12px; border-radius:8px; }
-    img { max-width:640px; border-radius:6px; border:2px solid #333; display:block; margin: 0 auto; }
-    .controls { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
-    .controls button, .controls input { padding:8px 12px; font-size:14px; border-radius:6px; border: none; }
-    button.primary { background:#28a745; color:white; }
-    button.warn { background:#dc3545; color:white; }
-    .status { margin-top:12px; font-size:18px; }
-    .spike { color:orange; font-weight:bold; }
-    .spike.true { color:#ff4d4d; }
+    .confidence-meter {
+      height: 6px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .confidence-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-success);
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+    .confidence-text {
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-top: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
   </style>
 </head>
 <body>
-  <h1>MindMirror — Live Preview</h1>
+  <div class="dashboard">
+    <header class="glass-panel main-header">
+      <div class="logo">
+        <div class="pulse-ring"></div>
+        <h1>MindMirror</h1>
+      </div>
+      <div class="status-indicator">
+        <span class="live-badge"></span> LIVE
+        <span id="sqiBadge" style="display:none; color:var(--accent-success); font-weight:800; margin-left:15px; background:rgba(16,185,129,0.1); padding:4px 8px; border-radius:4px; border:1px solid var(--accent-success);">🧠 AI SQI GATE ACTIVE</span>
+        <span id="trainBadge" style="display:none; color:var(--accent-warning); font-weight:800; margin-left:15px; background:rgba(245,158,11,0.1); padding:4px 8px; border-radius:4px; border:1px solid var(--accent-warning);">🛠 DATA GATHERING</span>
+      </div>
+    </header>
 
-  <div class="panel">
-    <img id="video" src="/video_feed" alt="Live" />
-    <div class="status" style="margin-top:8px;">
-      <span id="hr">Heart Rate: --</span> &nbsp; | &nbsp;
-      <span id="emo">Emotion: --</span> &nbsp; | &nbsp;
-      Baseline: <span id="baseline">--</span> &nbsp; | &nbsp;
-      <span id="spike" class="spike">No Spike</span>
-    </div>
+    <main class="grid-layout">
+      <!-- Left Column -->
+      <section class="glass-panel video-section">
+        <div class="video-container">
+          <img id="video" src="/video_feed" alt="Live Camera Feed" />
+          <div class="video-overlay" id="videoOverlay">Waiting for connection...</div>
+        </div>
+        <div class="controls-panel">
+            <button id="startBtn" class="btn primary">Start Video Feed</button>
+            <button id="stopBtn" class="btn warn" disabled>Stop Feed</button>
+        </div>
+      </section>
 
-    <div class="controls" style="margin-top:12px;">
-      <button id="startBtn" class="primary">Start</button>
-      <button id="stopBtn" class="warn">Stop</button>
+      <!-- Right Column -->
+      <aside class="side-panel">
+        <div id="heartRateCard" class="glass-panel metric-card">
+            <h3>Heart Rate</h3>
+            <div class="metric-value">
+                <span id="hr">--</span> <span class="unit">BPM</span>
+            </div>
+            
+            <!-- Signal Quality Index Meter -->
+            <div id="sqiPanel" style="margin-top: 15px; display:none;">
+                <div class="confidence-text">
+                    <span>Signal Confidence</span>
+                    <span id="confidenceVal">--%</span>
+                </div>
+                <div class="confidence-meter">
+                    <div id="confidenceFill" class="confidence-fill"></div>
+                </div>
+            </div>
 
-      <button id="captureBaselineBtn">Capture Baseline (10s)</button>
-      <input id="manualBaseline" type="number" placeholder="Enter baseline BPM" style="width:140px" min="30" max="200"/>
-      <button id="setBaselineBtn">Set Baseline</button>
-      <button id="resetBaselineBtn">Reset Baseline</button>
-    </div>
+            <div class="sub-metric" style="margin-top: 15px;">
+                <span class="label">Baseline:</span>
+                <span class="value" id="baseline">--</span>
+            </div>
+        </div>
+
+        <div id="emotionCard" class="glass-panel metric-card">
+            <h3>Emotion Detected</h3>
+            <div class="metric-value emotion-val">
+                <span id="emo">--</span>
+            </div>
+        </div>
+
+        <div id="stressCard" class="glass-panel metric-card stress-card">
+            <h3>Stress Level</h3>
+            <div class="metric-value">
+                <span id="spike">Normal</span>
+            </div>
+            <div class="sub-metric">
+                <span class="label">Variance:</span>
+                <span class="value" id="variance">--</span>
+            </div>
+        </div>
+
+        <!-- AI TRAINING CARD - Continuous Session -->
+        <div class="glass-panel controls-card" style="border-left: 4px solid var(--accent-warning);">
+            <h3 style="color:var(--accent-warning);">🛠 AI SQI Training Session</h3>
+
+            <!-- Pre-session view -->
+            <div id="trainPreSession">
+                <p class="helper-text">Wear your physical heart rate monitor, then start a training session. <strong style="color:var(--accent-warning);">5 minutes recommended</strong> for a well-generalised model.</p>
+                <div class="input-group" style="margin-top: 8px;">
+                    <input id="physicalHrInput" type="number" placeholder="Starting HR (BPM)" min="30" max="200"/>
+                    <button id="startTrainBtn" class="btn outline" style="color:var(--accent-warning); border-color:var(--accent-warning);">Start Session</button>
+                </div>
+            </div>
+
+            <!-- Active session view -->
+            <div id="trainActiveSession" style="display:none;">
+                <!-- Timer + progress -->
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="color:#9ca3af; font-size:0.85rem;">Session Duration</span>
+                    <span id="trainTimer" style="font-weight:700; color:var(--accent-warning); font-size:1rem;">0:00</span>
+                </div>
+                <div style="height:5px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden; margin-bottom:12px;">
+                    <div id="trainProgressFill" style="height:100%; width:0%; background:var(--accent-warning); transition: width 1s linear;"></div>
+                </div>
+                <p style="color:#6ee7b7; font-size:0.78rem; margin-bottom:10px;" id="trainStatusText">🔴 Logging... Update HR whenever your monitor changes.</p>
+
+                <!-- Live HR update (no need to stop) -->
+                <div class="input-group">
+                    <input id="updateHrInput" type="number" placeholder="Update HR (BPM)" min="30" max="200"/>
+                    <button id="updateHrBtn" class="btn outline" style="color:#6ee7b7; border-color:#6ee7b7;">Update</button>
+                </div>
+                <p style="color:#9ca3af; font-size:0.73rem; margin-top:6px;">Current Ground Truth: <strong id="currentGtDisplay" style="color:white;">-- BPM</strong></p>
+
+                <button id="stopTrainBtn" class="btn warn" style="margin-top:10px; width:100%;">⏹ End Session & Save</button>
+            </div>
+        </div>
+
+      </aside>
+    </main>
   </div>
-
-  <script>
-    async function updateStatus(){
-      try{
-        const res = await fetch('/status');
-        const body = await res.json();
-        document.getElementById('hr').innerText = 'Heart Rate: ' + (body.hr === null ? '--' : body.hr);
-        document.getElementById('emo').innerText = 'Emotion: ' + (body.emotion || '--');
-        document.getElementById('baseline').innerText = (body.baseline === null ? '--' : body.baseline);
-        const spikeEl = document.getElementById('spike');
-        if(body.spike){
-          spikeEl.innerText = 'SPIKE! Δ ' + (body.delta === null ? '--' : body.delta + ' bpm');
-          spikeEl.classList.add('true');
-        } else {
-          spikeEl.innerText = 'No Spike';
-          spikeEl.classList.remove('true');
-        }
-
-        // toggle start/stop buttons based on processing state
-        document.getElementById('startBtn').disabled = body.processing;
-        document.getElementById('stopBtn').disabled = !body.processing;
-        document.getElementById('captureBaselineBtn').disabled = body.capturing_baseline;
-      }catch(e){
-        console.error(e);
-      } finally {
-        setTimeout(updateStatus, 1000);
-      }
-    }
-
-    document.getElementById('startBtn').onclick = async () => {
-      await fetch('/start', {method: 'POST'});
-    };
-    document.getElementById('stopBtn').onclick = async () => {
-      await fetch('/stop', {method: 'POST'});
-    };
-
-    document.getElementById('captureBaselineBtn').onclick = async () => {
-      const res = await fetch('/capture_baseline', {method: 'POST'});
-      const js = await res.json();
-      alert(js.message || JSON.stringify(js));
-    };
-
-    document.getElementById('setBaselineBtn').onclick = async () => {
-      const val = parseFloat(document.getElementById('manualBaseline').value);
-      if(isNaN(val) || val < 30 || val > 200){ alert('Enter plausible BPM (30-200)'); return; }
-      const res = await fetch('/set_baseline', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({baseline: val})
-      });
-      const js = await res.json();
-      if(!js.ok) alert('Error: ' + (js.message || js.error));
-    };
-
-    document.getElementById('resetBaselineBtn').onclick = async () => {
-      await fetch('/reset_baseline', {method: 'POST'});
-    };
-
-    // start the polling loop
-    updateStatus();
-  </script>
+  
+  <div id="toastContainer" class="toast-container"></div>
+  <script src="/static/js/main.js"></script>
 </body>
 </html>
